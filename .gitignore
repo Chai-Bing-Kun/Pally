@@ -30,6 +30,8 @@ HBuilderX_file/
 # --- Secrets / local config ---
 .env
 .env.*
+.dev.vars
+.dev.vars.*
 !.env.example
 *.log
 

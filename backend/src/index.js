@@ -9,6 +9,7 @@
  *    保证任何一台还在用的设备都不会因为清理而丢消息。
  * 3. 认证用群组加入码（token）的 SHA-256，明文只在创建群组时返回一次。
  */
+import { readAdminConfig, handleAdmin } from './admin.js'
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -88,6 +89,9 @@ async function hashPassword(password, salt) {
  * 用固定的 slot id 做 INSERT OR IGNORE，所以重复调用不会覆盖用户改过的用户名和密码。
  */
 async function ensureSeedAccounts(env) {
+  // 只在首次初始化时补齐模板账号。后台删掉某个模板账号后，不能在下一次登录时被悄悄重建。
+  const seeded = await env.DB.prepare("SELECT value FROM settings WHERE key = 'seed_done'").first()
+  if (seeded) return
   const now = Date.now()
   for (let slot = 1; slot <= SEED_ACCOUNT_COUNT; slot++) {
     const id = `slot-${slot}`
@@ -99,6 +103,7 @@ async function ensureSeedAccounts(env) {
       .bind(id, `${SEED_ACCOUNT_PREFIX}${slot}`, await hashPassword(SEED_ACCOUNT_PASSWORD, salt), salt, now, now)
       .run()
   }
+  await env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('seed_done', ?)").bind(String(now)).run()
 }
 
 async function login(request, env) {
@@ -416,8 +421,32 @@ export default {
       const url = new URL(request.url)
       const rawPath = url.pathname.replace(/\/+$/, '') || '/'
       const underBase = rawPath === BASE_PATH || rawPath.startsWith(`${BASE_PATH}/`)
+      const path = rawPath === BASE_PATH
+        ? '/'
+        : rawPath.startsWith(`${BASE_PATH}/`)
+          ? rawPath.slice(BASE_PATH.length) || '/'
+          : rawPath
       const apiPath = rawPath.replace(/\/+$/, '') || '/'
       const isApi = apiPath === '/api' || apiPath.startsWith('/api/') || apiPath === `${BASE_PATH}/api` || apiPath.startsWith(`${BASE_PATH}/api/`)
+
+      // 管理后台：入口路径来自 Worker secret（ADMIN_PATH），未配置时后台完全不启用。
+      const adminCfg = readAdminConfig(env, BASE_PATH)
+      if (adminCfg) {
+        const adminPath = `/${adminCfg.path}`
+        if (path === adminPath || path.startsWith(`${adminPath}/`)) {
+          const sub = path.slice(adminPath.length).replace(/^\/+/, '')
+          return await handleAdmin(request, env, url, sub, adminCfg, {
+            sha256Hex,
+            safeEqual,
+            randomToken,
+            clampText,
+            readJson,
+            hashPassword,
+            MIN_PASSWORD_CHARS,
+            MAX_NAME_CHARS
+          })
+        }
+      }
 
       // API 请求（含旧 workers.dev 根路径）始终由 Worker 处理。
       if (isApi) return await route(request, env)

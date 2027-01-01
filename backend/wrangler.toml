@@ -13,6 +13,12 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
 
+# 管理后台页面以文本模块的形式打进 Worker（不放进 public，避免被当成静态文件公开）
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
 # 部署前由 `npx wrangler d1 create pally-db` 生成，把 database_id 填到这里
 [[d1_databases]]
 binding = "DB"

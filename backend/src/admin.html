@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Pally 管理后台</title>
+<style>
+:root{
+  --bg:#f4f6fb;--panel:#ffffff;--ink:#172033;--muted:#6b7690;--line:#e6e9f2;
+  --brand:#3b5bdb;--brand-2:#2f49b0;--nav:#141b2d;--nav-2:#1b2540;--nav-ink:#9aa6c2;
+  --green:#0ca678;--amber:#e67700;--red:#e03131;--radius:14px;
+  --shadow:0 1px 2px rgba(23,32,51,.04),0 8px 24px rgba(23,32,51,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+a{color:var(--brand)}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+h1,h2,h3,h4{margin:0}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit}
+
+/* ---------- 登录 ---------- */
+.login-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:
+  radial-gradient(900px 500px at 15% -10%,#3b5bdb33,transparent 60%),
+  radial-gradient(800px 500px at 110% 110%,#0ca67822,transparent 60%),
+  linear-gradient(160deg,#0f1526 0%,#18213a 55%,#1d2a4d 100%)}
+.login-card{width:100%;max-width:400px;background:var(--panel);border-radius:20px;padding:36px 32px 28px;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.logo-mark,.brand-mark{display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#4c6ef5,#3b5bdb 60%,#2f49b0);border-radius:11px}
+.logo-mark{width:48px;height:48px;font-size:24px;margin-bottom:18px;box-shadow:0 8px 20px rgba(59,91,219,.35)}
+.login-card h1{font-size:22px;letter-spacing:.2px}
+.login-sub{margin:6px 0 24px;color:var(--muted);font-size:13px}
+.login-error{min-height:22px;color:var(--red);font-size:13px;margin:2px 0 10px}
+.login-foot{margin:20px 0 0;text-align:center;color:#98a2b8;font-size:12px}
+
+/* ---------- 布局 ---------- */
+.layout{display:flex;min-height:100vh}
+.sidebar{width:226px;flex:0 0 226px;background:linear-gradient(180deg,var(--nav) 0%,var(--nav-2) 100%);color:#fff;display:flex;flex-direction:column;padding:22px 14px 16px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:11px;padding:0 10px 20px;border-bottom:1px solid #ffffff14;margin-bottom:16px}
+.brand-mark{width:36px;height:36px;font-size:18px;flex:0 0 36px}
+.brand b{display:block;font-size:16px;line-height:1.2}
+.brand span{display:block;font-size:11px;color:var(--nav-ink);letter-spacing:2px;margin-top:2px}
+.nav{display:flex;flex-direction:column;gap:4px;flex:1;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--nav-ink);padding:10px 12px;border-radius:10px;text-align:left;font-size:14px;transition:background .15s,color .15s}
+.nav-item:hover{background:#ffffff10;color:#fff}
+.nav-item.active{background:linear-gradient(135deg,#3b5bdb,#4c6ef5);color:#fff;box-shadow:0 6px 16px rgba(59,91,219,.35)}
+.nav-icon{width:20px;text-align:center;font-size:15px;opacity:.95}
+.sidebar-foot{padding:12px 10px 0;font-size:11px;color:#5f6c8a;border-top:1px solid #ffffff10;margin-top:10px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 32px 14px}
+.topbar h1{font-size:22px;letter-spacing:.2px}
+.page-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+.topbar-right{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.admin-chip{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#3b5bdb;border:1px solid #dbe3ff;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600}
+.admin-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green)}
+.view{padding:6px 32px 40px;flex:1}
+
+/* ---------- 通用组件 ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:7px 14px;font-size:13px;font-weight:500;transition:all .15s;white-space:nowrap}
+.btn:hover{border-color:#c9d2e6;background:#f8faff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:linear-gradient(135deg,#3b5bdb,#4c6ef5);border-color:transparent;color:#fff;box-shadow:0 4px 12px rgba(59,91,219,.25)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.danger{color:var(--red);border-color:#ffd6d6;background:#fff7f7}
+.btn.danger:hover{background:#ffecec}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{background:#eef1f8;color:var(--ink)}
+.btn.small{padding:4px 10px;font-size:12px;border-radius:7px}
+.btn.block{width:100%;padding:10px 14px;font-size:14px}
+.input,.select{width:100%;border:1px solid #d5dbe9;background:#fff;border-radius:9px;padding:8px 11px;color:var(--ink);outline:none;transition:border .15s,box-shadow .15s;font-size:13.5px}
+.input:focus,.select:focus{border-color:#7c93f5;box-shadow:0 0 0 3px rgba(59,91,219,.13)}
+.input::placeholder{color:#a2acc2}
+.select{appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7690' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;cursor:pointer}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.toolbar-left,.toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.search-form{display:flex;align-items:center;gap:8px}
+.search-form .input{width:230px}
+.badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.badge.green{background:#e6fcf5;color:#087f5b}
+.badge.muted{background:#f1f3f9;color:#7b86a0}
+.badge.amber{background:#fff4e6;color:#b35c00}
+.mono{font-size:12px;color:#4a5670;background:#f5f7fc;border:1px solid #edf0f7;border-radius:6px;padding:1px 6px;word-break:break-all}
+.nowrap{white-space:nowrap}
+.right{text-align:right}
+.hint{color:var(--muted);font-size:12px;margin:8px 0 0}
+.loading{padding:60px 0;text-align:center;color:var(--muted);font-size:13.5px}
+.error-box{padding:18px;border:1px solid #ffd6d6;background:#fff7f7;color:#c92a2a;border-radius:12px;font-size:13px}
+.empty{padding:34px 16px;text-align:center;color:#93a0b8;font-size:13px}
+
+/* ---------- 概览 ---------- */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.stat{padding:18px 20px;position:relative;overflow:hidden;border-radius:var(--radius);cursor:default;transition:transform .15s,box-shadow .15s}
+.stat[data-action]{cursor:pointer}
+.stat[data-action]:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(23,32,51,.1)}
+.stat .label{color:var(--muted);font-size:12.5px}
+.stat .value{font-size:30px;font-weight:750;letter-spacing:-.5px;line-height:1.25;margin-top:6px;font-variant-numeric:tabular-nums}
+.stat .meta{color:#98a3ba;font-size:12px;margin-top:3px}
+.stat .bar{position:absolute;left:0;top:0;bottom:0;width:4px;background:#3b5bdb;opacity:.85}
+.stat:nth-child(2) .bar{background:#0ca678}
+.stat:nth-child(3) .bar{background:#f08c00}
+.stat:nth-child(4) .bar{background:#7048e8}
+.stat:nth-child(5) .bar{background:#1098ad}
+.stat:nth-child(6) .bar{background:#e8590c}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.section-title h3{font-size:15px}
+.section-title span{color:var(--muted);font-size:12px}
+.table-card{overflow:hidden}
+.table-wrap{overflow-x:auto}
+.table{width:100%;border-collapse:collapse;font-size:13px}
+.table th{text-align:left;padding:11px 16px;color:#8893aa;font-weight:600;font-size:11.5px;letter-spacing:.4px;background:#fafbfe;border-bottom:1px solid var(--line);white-space:nowrap}
+.table td{padding:12px 16px;border-bottom:1px solid #f0f2f8;vertical-align:middle}
+.table tbody tr:last-child td{border-bottom:0}
+.table tbody tr:hover{background:#f9fbff}
+.table td.msg-cell{max-width:430px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.table .actions{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;color:var(--muted);font-size:12.5px;flex-wrap:wrap}
+.pager .btns{display:flex;gap:8px}
+.user-cell{display:flex;align-items:center;gap:10px}
+.avatar{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:linear-gradient(135deg,#eef2ff,#dbe3ff);color:#3b5bdb;font-weight:700;font-size:13px}
+
+/* ---------- 弹窗 ---------- */
+.modal-mask{position:fixed;inset:0;background:rgba(15,21,38,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:60;animation:fade .15s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{width:100%;max-width:460px;background:#fff;border-radius:18px;box-shadow:0 30px 90px rgba(0,0,0,.35);overflow:hidden;animation:pop .18s ease}
+@keyframes pop{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 0}
+.modal-head h3{font-size:16.5px}
+.icon-btn{border:0;background:transparent;color:#98a2b8;font-size:15px;width:30px;height:30px;border-radius:8px}
+.icon-btn:hover{background:#f1f3f9;color:var(--ink)}
+.modal-body{padding:16px 22px 4px}
+.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:16px 22px 20px}
+.field{display:block;margin-bottom:14px}
+.field>span{display:block;font-size:12.5px;color:#55617c;font-weight:600;margin-bottom:6px}
+.input-row{display:flex;gap:8px}
+.input-row .input{flex:1}
+.form-error{min-height:20px;color:var(--red);font-size:12.5px;margin-top:2px}
+.confirm-text{margin:6px 0 10px;color:#4a5670;line-height:1.7}
+.receipt{background:#f8faff;border:1px solid #e6ebfa;border-radius:12px;padding:6px 14px;margin-bottom:6px}
+.receipt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px dashed #e3e8f5}
+.receipt-row:last-child{border-bottom:0}
+.receipt-row>span:first-child{color:var(--muted);font-size:12.5px;flex:0 0 auto}
+.receipt-row b{font-size:14px;word-break:break-all}
+.receipt-pass{display:flex;align-items:center;gap:8px;min-width:0}
+.receipt-pass code{font-size:15px;font-weight:700;color:#2f49b0;word-break:break-all;letter-spacing:.3px}
+
+/* ---------- 提示 ---------- */
+#toast{position:fixed;right:24px;bottom:24px;background:#172033;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.25);opacity:0;transform:translateY(8px);pointer-events:none;transition:all .2s;z-index:80}
+#toast.show{opacity:1;transform:none}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:980px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sidebar{width:76px;flex-basis:76px;padding:18px 10px 14px}
+  .brand{justify-content:center;padding:0 0 16px}
+  .brand>div:last-child,.sidebar-foot{display:none}
+  .nav-item{justify-content:center;padding:11px 0}
+  .nav-item .nav-label{display:none}
+  .nav-icon{font-size:17px}
+  .topbar{padding:18px 20px 12px}
+  .view{padding:4px 20px 32px}
+}
+@media (max-width:660px){
+  .layout{flex-direction:column}
+  .sidebar{width:100%;flex:0 0 auto;height:auto;position:static;flex-direction:row;align-items:center;padding:10px 12px;gap:8px;overflow-x:auto}
+  .brand{padding:0 6px 0 0;border:0;margin:0}
+  .brand>div:last-child{display:block}
+  .brand span{display:none}
+  .nav{flex-direction:row;flex:initial;gap:2px}
+  .nav-item{white-space:nowrap;padding:8px 11px}
+  .nav-item .nav-label{display:inline}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat{padding:14px 16px}
+  .stat .value{font-size:24px}
+  .topbar{padding:16px 16px 10px;flex-wrap:wrap}
+  .view{padding:4px 16px 28px}
+  .search-form .input{width:150px}
+}
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="loginView" class="login-page" hidden>
+  <div class="login-card">
+    <div class="logo-mark">P</div>
+    <h1>Pally 管理后台</h1>
+    <p class="login-sub">仅限管理员访问 · 请勿在公共设备上登录</p>
+    <form id="loginForm" autocomplete="off">
+      <label class="field">
+        <span>管理员密码</span>
+        <input id="loginPassword" class="input" type="password" name="password" placeholder="输入管理员密码" autocomplete="current-password" required>
+      </label>
+      <div class="login-error" id="loginError" role="alert"></div>
+      <button class="btn primary block" id="loginBtn" type="submit">进入后台</button>
+    </form>
+    <p class="login-foot">入口地址与密码均由服务器 Secret 配置</p>
+  </div>
+</div>
+
+<!-- 后台主体 -->
+<div id="appView" class="layout" hidden>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div><b>Pally</b><span>管理后台</span></div>
+    </div>
+    <nav id="nav" class="nav"></nav>
+    <div class="sidebar-foot">Cloudflare Worker + D1</div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">概览</h1>
+        <p id="pageSub" class="page-sub"></p>
+      </div>
+      <div class="topbar-right">
+        <span class="admin-chip">管理员</span>
+        <button class="btn ghost" id="logoutBtn" type="button">退出登录</button>
+      </div>
+    </header>
+    <section id="view" class="view"></section>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var BASE = location.pathname.replace(/\/+$/, '');
+  var $ = function (sel) { return document.querySelector(sel); };
+  var view = $('#view');
+  var state = { csrf: '', tab: 'overview', page: 1, q: '', groupId: '', groups: [], accounts: [], renderSeq: 0 };
+  var toastTimer = null;
+
+  var TABS = [
+    { id: 'overview', label: '概览', icon: '◈', sub: '账号、群组、消息与数据库的总体情况' },
+    { id: 'accounts', label: '用户账号', icon: '◎', sub: '查看、创建、重命名、重置密码、强制下线与删除账号' },
+    { id: 'groups', label: '群组', icon: '▤', sub: '群组配置与消息 / 设备数量' },
+    { id: 'messages', label: '消息', icon: '✉', sub: '中继消息记录（按序号倒序，可按群组和关键词筛选）' },
+    { id: 'clients', label: '设备同步', icon: '◉', sub: '每台设备的同步游标 last_seq 与最近同步时间' },
+    { id: 'sessions', label: '登录会话', icon: '◷', sub: '用户登录会话（不显示会话令牌）' }
+  ];
+
+  var ERRORS = {
+    invalid_password: '管理员密码不正确',
+    too_many_attempts: '尝试次数过多，请稍后再试',
+    unauthorized: '登录已过期，请重新登录',
+    bad_csrf: '请求校验失败，请刷新页面后重试',
+    bad_origin: '请求来源不受信任',
+    empty_username: '用户名不能为空',
+    username_taken: '用户名已被占用',
+    password_too_short: '密码至少需要 6 位',
+    password_too_long: '密码过长（最多 200 位）',
+    account_not_found: '账号不存在，可能已被删除',
+    bad_json: '请求格式有误',
+    not_found: '接口不存在'
+  };
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function fmtTime(ms) {
+    if (!ms) return '—';
+    var d = new Date(Number(ms));
+    if (isNaN(d.getTime())) return '—';
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function fmtSize(bytes) {
+    if (bytes == null) return '—';
+    var n = Number(bytes);
+    if (!isFinite(n)) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(2) + ' MB';
+  }
+
+  function genPassword(len) {
+    len = len || 14;
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    var buf = new Uint32Array(len);
+    crypto.getRandomValues(buf);
+    var out = '';
+    for (var i = 0; i < len; i++) out += chars[buf[i] % chars.length];
+    return out;
+  }
+
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+  }
+
+  async function api(path, options) {
+    options = options || {};
+    var init = { method: options.method || 'GET', headers: {}, credentials: 'same-origin' };
+    if (state.csrf) init.headers['x-admin-csrf'] = state.csrf;
+    if (options.body !== undefined) {
+      init.headers['content-type'] = 'application/json';
+      init.body = JSON.stringify(options.body);
+    }
+    var res;
+    try {
+      res = await fetch(BASE + '/api' + path, init);
+    } catch (e) {
+      throw new Error('无法连接服务器，请检查网络后重试');
+    }
+    var data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (res.status === 401 && path !== '/login') {
+      showLogin();
+      throw new Error('登录已过期，请重新登录');
+    }
+    if (!res.ok) {
+      var code = (data && data.error) || ('http_' + res.status);
+      var message = ERRORS[code] || ('操作失败：' + code);
+      if (code === 'too_many_attempts') {
+        var ra = data && data.retryAfter;
+        message = '尝试次数过多，请 ' + (ra ? Math.max(1, Math.ceil(ra / 60)) + ' 分钟' : '稍后') + '后再试';
+      }
+      var err = new Error(message);
+      err.code = code;
+      throw err;
+    }
+    return data || {};
+  }
+
+  // ------------------------------------------------------------ 登录 / 布局
+
+  function showLogin() {
+    state.csrf = '';
+    $('#appView').hidden = true;
+    $('#loginView').hidden = false;
+    closeModal();
+    var input = $('#loginPassword');
+    if (input) { input.value = ''; setTimeout(function () { input.focus(); }, 30); }
+  }
+
+  function showApp() {
+    $('#loginView').hidden = true;
+    $('#appView').hidden = false;
+  }
+
+  function buildNav() {
+    var nav = $('#nav');
+    nav.innerHTML = TABS.map(function (t) {
+      return '<button type="button" class="nav-item" data-nav="' + t.id + '"><span class="nav-icon">' + t.icon + '</span><span class="nav-label">' + esc(t.label) + '</span></button>';
+    }).join('');
+    nav.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-nav]');
+      if (btn) openTab(btn.dataset.nav);
+    });
+  }
+
+  function openTab(tab, opts) {
+    opts = opts || {};
+    state.tab = tab;
+    if (!opts.keepFilters) { state.page = 1; state.q = ''; state.groupId = ''; }
+    var meta = TABS.filter(function (t) { return t.id === tab; })[0] || TABS[0];
+    $('#pageTitle').textContent = meta.label;
+    $('#pageSub').textContent = meta.sub;
+    document.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('active', b.dataset.nav === tab); });
+    renderTab();
+  }
+
+  async function renderTab() {
+    var seq = ++state.renderSeq;
+    view.innerHTML = '<div class="loading">加载中…</div>';
+    var html;
+    try {
+      html = await buildTab();
+    } catch (err) {
+      if (seq !== state.renderSeq) return;
+      view.innerHTML = '<div class="error-box">加载失败：' + esc(err.message || '未知错误') + '</div>';
+      return;
+    }
+    if (seq !== state.renderSeq) return;
+    view.innerHTML = html;
+  }
+
+  function buildTab() {
+    if (state.tab === 'overview') return buildOverview();
+    if (state.tab === 'accounts') return buildAccounts();
+    if (state.tab === 'groups') return buildGroups();
+    if (state.tab === 'messages') return buildMessages();
+    if (state.tab === 'clients') return buildClients();
+    if (state.tab === 'sessions') return buildSessions();
+    return Promise.resolve('');
+  }
+
+  // ------------------------------------------------------------ 片段
+
+  function searchForm(kind, placeholder) {
+    return '<form class="search-form" data-form="' + kind + '">' +
+      '<input class="input" name="q" value="' + esc(state.q) + '" placeholder="' + esc(placeholder) + '" autocomplete="off">' +
+      '<button class="btn" type="submit">搜索</button>' +
+      (state.q ? '<button class="btn ghost" type="button" data-action="clear-search">清除</button>' : '') +
+      '</form>';
+  }
+
+  function pager(total, page, pageSize) {
+    var pages = Math.max(1, Math.ceil(total / pageSize));
+    return '<div class="pager"><span>共 ' + total + ' 条 · 第 ' + page + ' / ' + pages + ' 页</span>' +
+      '<div class="btns"><button type="button" class="btn small" data-action="page-prev"' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+      '<button type="button" class="btn small" data-action="page-next"' + (page >= pages ? ' disabled' : '') + '>下一页</button></div></div>';
+  }
+
+  function emptyRow(cols, text) {
+    return '<tr><td colspan="' + cols + '"><div class="empty">' + esc(text) + '</div></td></tr>';
+  }
+
+  function groupFilterSelect() {
+    var opts = '<option value="">全部群组</option>' + (state.groups || []).map(function (g) {
+      return '<option value="' + esc(g.id) + '"' + (state.groupId === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>';
+    }).join('');
+    return '<select class="select" data-filter="group" style="width:auto;min-width:160px">' + opts + '</select>';
+  }
+
+  // ------------------------------------------------------------ 概览
+
+  async function buildOverview() {
+    var d = await api('/overview');
+    var c = d.counts || {};
+    var cards = [
+      { label: '账号总数', value: c.accounts, meta: 'accounts 表', goto: 'accounts' },
+      { label: '群组', value: c.groups, meta: 'groups 表', goto: 'groups' },
+      { label: '消息', value: c.messages, meta: 'messages 表', goto: 'messages' },
+      { label: '设备', value: c.clients, meta: 'clients 表', goto: 'clients' },
+      { label: '用户登录会话', value: c.sessions, meta: 'account_sessions 表', goto: 'sessions' },
+      { label: '消息内容体积', value: fmtSize(d.database && d.database.messageBytes), meta: 'messages.body 合计（约）', goto: 'messages' }
+    ];
+    var cardsHtml = cards.map(function (card) {
+      var attrs = card.goto ? ' data-action="goto" data-goto="' + card.goto + '"' : '';
+      return '<div class="card stat"' + attrs + '><span class="bar"></span><div class="label">' + esc(card.label) + '</div>' +
+        '<div class="value">' + esc(card.value == null ? '—' : card.value) + '</div><div class="meta">' + esc(card.meta) + '</div></div>';
+    }).join('');
+
+    var recentRows = (d.recentMessages || []).map(function (m) {
+      return '<tr><td class="nowrap"><span class="mono">#' + esc(m.seq) + '</span></td>' +
+        '<td class="nowrap">' + esc(m.group_name || '—') + '</td>' +
+        '<td class="nowrap">' + esc(m.sender_name) + '</td>' +
+        '<td class="msg-cell">' + esc(m.body) + '</td>' +
+        '<td class="nowrap">' + fmtTime(m.created_at) + '</td></tr>';
+    }).join('') || emptyRow(5, '暂无消息');
+
+    return '<div class="cards">' + cardsHtml + '</div>' +
+      '<div class="card table-card">' +
+        '<div class="section-title"><h3>最近消息</h3><span>最新 5 条</span></div>' +
+        '<div class="table-wrap"><table class="table"><thead><tr><th>序号</th><th>群组</th><th>发送者</th><th>内容</th><th>发送时间</th></tr></thead>' +
+        '<tbody>' + recentRows + '</tbody></table></div>' +
+      '</div>';
+  }
+
+  // ------------------------------------------------------------ 用户账号
+
+  async function buildAccounts() {
+    var q = encodeURIComponent(state.q || '');
+    var d = await api('/accounts?page=' + state.page + '&pageSize=20&q=' + q);
+    state.accounts = d.items || [];
+    var rows = state.accounts.map(function (a) {
+      var initial = String(a.username || '?').slice(0, 1).toUpperCase();
+      var sessions = Number(a.session_count) > 0
+        ? '<span class="badge green">' + Number(a.session_count) + ' 个</span>'
+        : '<span class="badge muted">无</span>';
+      return '<tr>' +
+        '<td><div class="user-cell"><span class="avatar">' + esc(initial) + '</span><b>' + esc(a.username) + '</b></div></td>' +
+        '<td><span class="mono">' + esc(a.id) + '</span></td>' +
+        '<td class="nowrap">' + fmtTime(a.created_at) + '</td>' +
+        '<td class="nowrap">' + fmtTime(a.last_seen_at) + '</td>' +
+        '<td>' + sessions + '</td>' +
+        '<td class="right"><div class="actions">' +
+          '<button type="button" class="btn small" data-action="account-password" data-id="' + esc(a.id) + '">重置密码</button>' +
+          '<button type="button" class="btn small" data-action="account-rename" data-id="' + esc(a.id) + '">重命名</button>' +
+          '<button type="button" class="btn small" data-action="account-kick" data-id="' + esc(a.id) + '">强制下线</button>' +
+          '<button type="button" class="btn small danger" data-action="account-delete" data-id="' + esc(a.id) + '">删除</button>' +
+        '</div></td></tr>';
+    }).join('') || emptyRow(6, state.q ? '没有匹配的账号' : '暂无账号');
+
+    return '<div class="toolbar">' +
+        '<div class="toolbar-left">' + searchForm('account-search', '搜索用户名') + '</div>' +
+        '<div class="toolbar-right"><button type="button" class="btn primary" data-action="account-create">＋ 新建账号</button></div>' +
+      '</div>' +
+      '<div class="card table-card"><div class="table-wrap"><table class="table">' +
+        '<thead><tr><th>用户名</th><th>账号 ID</th><th>创建时间</th><th>最近登录</th><th>活跃会话</th><th class="right">操作</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>' +
+        pager(d.total || 0, d.page || 1, d.pageSize || 20) +
+      '</div>' +
+      '<p class="hint">用户密码只保存加盐哈希，后台无法查看明文；忘记密码时可在「重置密码」中设置新密码，重置会使该账号的所有登录会话立即失效。</p>';
+  }
+
+  function findAccount(id) {
+    return (state.accounts || []).filter(function (a) { return a.id === id; })[0];
+  }
+
+  // ------------------------------------------------------------ 群组
+
+  async function buildGroups() {
+    var q = encodeURIComponent(state.q || '');
+    var d = await api('/groups?page=' + state.page + '&pageSize=20&q=' + q);
+    var rows = (d.items || []).map(function (g) {
+      return '<tr>' +
+        '<td><b>' + esc(g.name) + '</b></td>' +
+        '<td><span class="mono">' + esc(g.id) + '</span></td>' +
+        '<td class="nowrap">' + fmtTime(g.created_at) + '</td>' +
+        '<td>' + Number(g.message_count) + '</td>' +
+        '<td>' + Number(g.client_count) + '</td>' +
+        '<td class="nowrap">' + esc(g.retention_days) + ' 天</td>' +
+        '<td class="nowrap">' + esc(g.max_rows) + ' 行</td>' +
+        '<td class="right"><button type="button" class="btn small" data-action="group-messages" data-id="' + esc(g.id) + '">查看消息</button></td>' +
+        '</tr>';
+    }).join('') || emptyRow(8, state.q ? '没有匹配的群组' : '暂无群组');
+
+    return '<div class="toolbar"><div class="toolbar-left">' + searchForm('group-search', '搜索群组名称') + '</div></div>' +
+      '<div class="card table-card"><div class="table-wrap"><table class="table">' +
+        '<thead><tr><th>群组名称</th><th>群组 ID</th><th>创建时间</th><th>消息数</th><th>设备数</th><th>保留期</th><th>行数上限</th><th class="right">操作</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>' +
+        pager(d.total || 0, d.page || 1, d.pageSize || 20) +
+      '</div>';
+  }
+
+  // ------------------------------------------------------------ 消息
+
+  async function buildMessages() {
+    var query = '/messages?page=' + state.page + '&pageSize=20&groupId=' + encodeURIComponent(state.groupId || '') + '&q=' + encodeURIComponent(state.q || '');
+    var results = await Promise.all([api(query), api('/groups?page=1&pageSize=100')]);
+    var d = results[0];
+    state.groups = results[1].items || [];
+    var rows = (d.items || []).map(function (m) {
+      return '<tr>' +
+        '<td class="nowrap"><span class="mono">#' + esc(m.seq) + '</span></td>' +
+        '<td class="nowrap">' + esc(m.group_name || m.group_id) + '</td>' +
+        '<td class="nowrap">' + esc(m.sender_name) + '</td>' +
+        '<td class="msg-cell">' + esc(m.body) + '</td>' +
+        '<td class="nowrap"><span class="mono">' + esc(m.client_id) + '</span></td>' +
+        '<td class="nowrap">' + fmtTime(m.created_at) + '</td>' +
+        '<td class="nowrap">' + fmtTime(m.received_at) + '</td>' +
+        '</tr>';
+    }).join('') || emptyRow(7, state.q || state.groupId ? '没有匹配的消息' : '暂无消息');
+
+    return '<div class="toolbar">' +
+        '<div class="toolbar-left">' + groupFilterSelect() + searchForm('message-search', '搜索内容或发送者') + '</div>' +
+      '</div>' +
+      '<div class="card table-card"><div class="table-wrap"><table class="table">' +
+        '<thead><tr><th>序号</th><th>群组</th><th>发送者</th><th>内容</th><th>设备 ID</th><th>发送时间</th><th>接收时间</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>' +
+        pager(d.total || 0, d.page || 1, d.pageSize || 20) +
+      '</div>';
+  }
+
+  // ------------------------------------------------------------ 设备
+
+  async function buildClients() {
+    var query = '/clients?page=' + state.page + '&pageSize=20&groupId=' + encodeURIComponent(state.groupId || '');
+    var results = await Promise.all([api(query), api('/groups?page=1&pageSize=100')]);
+    var d = results[0];
+    state.groups = results[1].items || [];
+    var rows = (d.items || []).map(function (c) {
+      return '<tr>' +
+        '<td class="nowrap">' + esc(c.group_name || c.group_id) + '</td>' +
+        '<td>' + esc(c.name) + '</td>' +
+        '<td><span class="mono">' + esc(c.client_id) + '</span></td>' +
+        '<td>' + Number(c.last_seq) + '</td>' +
+        '<td class="nowrap">' + fmtTime(c.updated_at) + '</td>' +
+        '</tr>';
+    }).join('') || emptyRow(5, state.groupId ? '该群组暂无设备' : '暂无设备');
+
+    return '<div class="toolbar"><div class="toolbar-left">' + groupFilterSelect() + '</div></div>' +
+      '<div class="card table-card"><div class="table-wrap"><table class="table">' +
+        '<thead><tr><th>群组</th><th>设备名称</th><th>设备 ID</th><th>已同步游标 last_seq</th><th>最近同步</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>' +
+        pager(d.total || 0, d.page || 1, d.pageSize || 20) +
+      '</div>';
+  }
+
+  // ------------------------------------------------------------ 登录会话
+
+  async function buildSessions() {
+    var d = await api('/sessions?page=' + state.page + '&pageSize=20');
+    var rows = (d.items || []).map(function (s) {
+      return '<tr>' +
+        '<td><b>' + esc(s.username || '（已删除账号）') + '</b></td>' +
+        '<td><span class="mono">' + esc(s.account_id) + '</span></td>' +
+        '<td class="nowrap">' + fmtTime(s.created_at) + '</td>' +
+        '<td class="nowrap">' + fmtTime(s.last_seen_at) + '</td>' +
+        '</tr>';
+    }).join('') || emptyRow(4, '暂无用户登录会话');
+
+    return '<div class="card table-card"><div class="table-wrap"><table class="table">' +
+        '<thead><tr><th>用户名</th><th>账号 ID</th><th>登录时间</th><th>最近活跃</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>' +
+        pager(d.total || 0, d.page || 1, d.pageSize || 20) +
+      '</div>' +
+      '<p class="hint">出于安全考虑，这里不显示会话令牌。需要让某个用户重新登录，请到「用户账号」使用「强制下线」。</p>';
+  }
+
+  // ------------------------------------------------------------ 弹窗
+
+  function bindModalClose(root) {
+    root.querySelectorAll('[data-modal-close]').forEach(function (b) {
+      b.addEventListener('click', closeModal);
+    });
+    var mask = root.querySelector('.modal-mask');
+    if (mask) mask.addEventListener('mousedown', function (e) { if (e.target === e.currentTarget) closeModal(); });
+  }
+
+  function closeModal() {
+    $('#modalRoot').innerHTML = '';
+  }
+
+  function showModal(opts) {
+    var root = $('#modalRoot');
+    root.innerHTML = '<div class="modal-mask"><div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal-head"><h3>' + esc(opts.title) + '</h3><button type="button" class="icon-btn" data-modal-close aria-label="关闭">✕</button></div>' +
+      '<form id="modalForm" novalidate><div class="modal-body">' + opts.html +
+      '<div class="form-error" id="modalError"></div></div>' +
+      '<div class="modal-foot"><button type="button" class="btn" data-modal-close>取消</button>' +
+      '<button type="submit" class="btn ' + (opts.danger ? 'danger' : 'primary') + '" id="modalSubmit">' + esc(opts.submitText || '确定') + '</button></div></form>' +
+      '</div></div>';
+    var form = $('#modalForm');
+    var errEl = $('#modalError');
+    var submitBtn = $('#modalSubmit');
+    bindModalClose(root);
+    root.querySelectorAll('[data-gen]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var input = form.querySelector('[name=password]');
+        if (input) { input.value = genPassword(); input.focus(); }
+      });
+    });
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      errEl.textContent = '';
+      submitBtn.disabled = true;
+      var result;
+      try {
+        result = await opts.onSubmit(new FormData(form));
+      } catch (err) {
+        errEl.textContent = err.message || '操作失败';
+        submitBtn.disabled = false;
+        return;
+      }
+      closeModal();
+      if (result && result.receipt) showReceipt(result.receipt);
+      if (result && result.refresh) renderTab();
+    });
+    var first = form.querySelector('input:not([type=hidden]),select,textarea');
+    if (first) setTimeout(function () { first.focus(); first.select && first.select(); }, 40);
+  }
+
+  function showReceipt(data) {
+    var root = $('#modalRoot');
+    root.innerHTML = '<div class="modal-mask"><div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal-head"><h3>' + esc(data.title) + '</h3><button type="button" class="icon-btn" data-modal-close aria-label="关闭">✕</button></div>' +
+      '<div class="modal-body">' +
+        '<div class="receipt">' +
+          '<div class="receipt-row"><span>用户名</span><b>' + esc(data.username) + '</b></div>' +
+          '<div class="receipt-row"><span>密码</span><span class="receipt-pass"><code id="receiptPwd">' + esc(data.password) + '</code><button type="button" class="btn small" id="copyPwd">复制</button></span></div>' +
+        '</div>' +
+        '<p class="hint">' + esc(data.note || '密码只显示这一次，请现在复制保存。') + '</p>' +
+      '</div>' +
+      '<div class="modal-foot"><button type="button" class="btn primary" data-modal-close>我已保存</button></div>' +
+      '</div></div>';
+    bindModalClose(root);
+    var copyBtn = root.querySelector('#copyPwd');
+    copyBtn.addEventListener('click', async function () {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(data.password);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = data.password;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        toast('密码已复制');
+      } catch (e) {
+        toast('复制失败，请手动选择文本复制');
+      }
+    });
+  }
+
+  function confirmDialog(title, message, confirmText, danger, onConfirm, successToast) {
+    showModal({
+      title: title,
+      html: '<p class="confirm-text">' + esc(message) + '</p>',
+      submitText: confirmText,
+      danger: danger,
+      onSubmit: async function () {
+        await onConfirm();
+        if (successToast) toast(successToast);
+        return { refresh: true };
+      }
+    });
+  }
+
+  // ------------------------------------------------------------ 事件
+
+  view.addEventListener('submit', function (e) {
+    var form = e.target.closest('form[data-form]');
+    if (!form) return;
+    e.preventDefault();
+    var fd = new FormData(form);
+    state.q = String(fd.get('q') || '').trim();
+    state.page = 1;
+    renderTab();
+  });
+
+  view.addEventListener('change', function (e) {
+    var el = e.target.closest('[data-filter="group"]');
+    if (!el) return;
+    state.groupId = el.value;
+    state.page = 1;
+    renderTab();
+  });
+
+  view.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action]');
+    if (!btn || btn.disabled) return;
+    var action = btn.dataset.action;
+    var id = btn.dataset.id || '';
+
+    if (action === 'goto') { openTab(btn.dataset.goto); return; }
+    if (action === 'clear-search') { state.q = ''; state.page = 1; renderTab(); return; }
+    if (action === 'page-prev') { if (state.page > 1) { state.page--; renderTab(); } return; }
+    if (action === 'page-next') { state.page++; renderTab(); return; }
+
+    if (action === 'group-messages') {
+      state.groupId = id;
+      state.q = '';
+      state.page = 1;
+      openTab('messages', { keepFilters: true });
+      return;
+    }
+
+    if (action === 'account-create') {
+      showModal({
+        title: '新建账号',
+        submitText: '创建账号',
+        html: '<label class="field"><span>用户名</span><input class="input" name="username" maxlength="60" autocomplete="off" placeholder="输入用户名" required></label>' +
+          '<label class="field"><span>初始密码</span><div class="input-row"><input class="input" name="password" maxlength="200" autocomplete="off" value="' + genPassword() + '" required>' +
+          '<button type="button" class="btn small" data-gen="password">随机生成</button></div></label>' +
+          '<p class="hint">密码至少 6 位。创建后会显示一次密码，请复制后交给使用者。</p>',
+        onSubmit: async function (fd) {
+          var username = String(fd.get('username') || '').trim();
+          var password = String(fd.get('password') || '');
+          var d = await api('/accounts', { method: 'POST', body: { username: username, password: password } });
+          return { receipt: { title: '账号已创建', username: d.account.username, password: password, note: '密码只显示这一次，请立即复制保存。' }, refresh: true };
+        }
+      });
+      return;
+    }
+
+    if (action === 'account-password') {
+      var accPwd = findAccount(id);
+      if (!accPwd) return;
+      showModal({
+        title: '重置密码 · ' + accPwd.username,
+        submitText: '重置密码',
+        html: '<label class="field"><span>新密码</span><div class="input-row"><input class="input" name="password" maxlength="200" autocomplete="off" value="' + genPassword() + '" required>' +
+          '<button type="button" class="btn small" data-gen="password">随机生成</button></div></label>' +
+          '<p class="hint">重置后，该账号的所有登录会话会立即失效，用户需要用新密码重新登录。</p>',
+        onSubmit: async function (fd) {
+          var password = String(fd.get('password') || '');
+          var d = await api('/accounts/' + encodeURIComponent(id) + '/password', { method: 'POST', body: { password: password } });
+          toast('密码已重置，清除了 ' + (d.revokedSessions || 0) + ' 个登录会话');
+          return { receipt: { title: '密码已重置', username: accPwd.username, password: password, note: '新密码只显示这一次，请立即复制保存。' }, refresh: true };
+        }
+      });
+      return;
+    }
+
+    if (action === 'account-rename') {
+      var accRen = findAccount(id);
+      if (!accRen) return;
+      showModal({
+        title: '重命名账号',
+        submitText: '保存',
+        html: '<label class="field"><span>新用户名</span><input class="input" name="username" maxlength="60" autocomplete="off" value="' + esc(accRen.username) + '" required></label>' +
+          '<p class="hint">用户名不能与其它账号重复，最长 60 个字符。</p>',
+        onSubmit: async function (fd) {
+          var username = String(fd.get('username') || '').trim();
+          await api('/accounts/' + encodeURIComponent(id) + '/rename', { method: 'POST', body: { username: username } });
+          toast('账号已重命名');
+          return { refresh: true };
+        }
+      });
+      return;
+    }
+
+    if (action === 'account-kick') {
+      var accKick = findAccount(id);
+      if (!accKick) return;
+      confirmDialog('强制下线', '将清除「' + accKick.username + '」的所有登录会话，该用户需要重新登录。', '强制下线', false, async function () {
+        var d = await api('/accounts/' + encodeURIComponent(id) + '/logout', { method: 'POST' });
+        toast('已清除 ' + (d.revokedSessions || 0) + ' 个登录会话');
+      });
+      return;
+    }
+
+    if (action === 'account-delete') {
+      var accDel = findAccount(id);
+      if (!accDel) return;
+      confirmDialog('删除账号', '确定删除账号「' + accDel.username + '」？该操作会同时清除其登录会话，且不可恢复。', '删除账号', true, async function () {
+        await api('/accounts/' + encodeURIComponent(id) + '/delete', { method: 'POST' });
+        toast('账号已删除');
+      });
+      return;
+    }
+  });
+
+  // ------------------------------------------------------------ 登录 / 登出
+
+  $('#loginForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var errEl = $('#loginError');
+    errEl.textContent = '';
+    var password = $('#loginPassword').value;
+    if (!password) { errEl.textContent = '请输入管理员密码'; return; }
+    var btn = $('#loginBtn');
+    btn.disabled = true;
+    try {
+      var d = await api('/login', { method: 'POST', body: { password: password } });
+      state.csrf = d.csrfToken || '';
+      $('#loginPassword').value = '';
+      showApp();
+      openTab('overview');
+    } catch (err) {
+      errEl.textContent = err.message || '登录失败';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#logoutBtn').addEventListener('click', async function () {
+    try { await api('/logout', { method: 'POST' }); } catch (e) {}
+    showLogin();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && $('#modalRoot').innerHTML) closeModal();
+  });
+
+  // ------------------------------------------------------------ 启动
+
+  async function boot() {
+    buildNav();
+    try {
+      var s = await api('/session');
+      if (s.authenticated) {
+        state.csrf = s.csrfToken || '';
+        showApp();
+        openTab('overview');
+      } else {
+        showLogin();
+      }
+    } catch (e) {
+      showLogin();
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
