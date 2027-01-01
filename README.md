@@ -48,7 +48,7 @@ cd backend
 
 ## 多群组与群组口令
 
-Hosted H5 与 App 共用同一套前端逻辑，当前版本为 `0.1.2`，HBuilderX 工程 `HBuilderX_file/Pally` 与之保持同步。
+Hosted H5 与 App 共用同一套前端逻辑，当前版本为 `0.1.3`，HBuilderX 工程 `HBuilderX_file/Pally` 与之保持同步。
 
 - 设置页支持“我的群组”：一台设备可保存多个群组，可切换“进入”、复制各自的群组口令或从本机列表移除。
 - 群组口令格式为 `PALLY1:<base64url(群组 ID:加入码)>`；复制后可在设置页点“从剪贴板载入”自动解析并加入，也可以在聊天页群组选择器中直接切换。
