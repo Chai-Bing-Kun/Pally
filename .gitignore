@@ -1,0 +1,41 @@
+# --- Local toolchains (repo-local, never commit) ---
+.venv/
+tools/
+node_modules/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# --- Cloudflare Worker / D1 本地状态 ---
+.wrangler/
+*.db
+*.sqlite
+
+# --- uni-app / HBuilderX 构建产物 ---
+unpackage/
+dist/
+HBuilderX_file/
+
+# --- Local temporary / agent data ---
+.tmp-group.txt
+.memsearch/
+
+# --- Secrets / local config ---
+.env
+.env.*
+!.env.example
+*.log
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,29 @@
+{
+  "pages": [
+    {
+      "path": "pages/chat/chat",
+      "style": {
+        "navigationBarTitleText": "Pally"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/setup/setup",
+      "style": {
+        "navigationBarTitleText": "Pally 设置"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "Pally",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f2f3f5"
+  }
+}

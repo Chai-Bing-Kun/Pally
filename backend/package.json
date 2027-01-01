@@ -1,0 +1,16 @@
+{
+  "name": "pally-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pally 后端：Cloudflare Worker + D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute pally-db --local --file=./migrations/0001_init.sql",
+    "db:remote": "wrangler d1 execute pally-db --remote --file=./migrations/0001_init.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
