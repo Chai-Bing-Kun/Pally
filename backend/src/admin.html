@@ -116,6 +116,7 @@ input,select{font:inherit}
 .table tbody tr:hover{background:#f9fbff}
 .table td.msg-cell{max-width:430px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
 .table .actions{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.msg-check{width:15px;height:15px;cursor:pointer;accent-color:var(--brand);vertical-align:middle}
 .pager{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;color:var(--muted);font-size:12.5px;flex-wrap:wrap}
 .pager .btns{display:flex;gap:8px}
 .user-cell{display:flex;align-items:center;gap:10px}
@@ -235,14 +236,14 @@ input,select{font:inherit}
   var BASE = location.pathname.replace(/\/+$/, '');
   var $ = function (sel) { return document.querySelector(sel); };
   var view = $('#view');
-  var state = { csrf: '', tab: 'overview', page: 1, q: '', groupId: '', groups: [], accounts: [], renderSeq: 0 };
+  var state = { csrf: '', tab: 'overview', page: 1, q: '', groupId: '', groups: [], accounts: [], selectedSeqs: [], renderSeq: 0 };
   var toastTimer = null;
 
   var TABS = [
     { id: 'overview', label: '概览', icon: '◈', sub: '账号、群组、消息与数据库的总体情况' },
     { id: 'accounts', label: '用户账号', icon: '◎', sub: '查看、创建、重命名、重置密码、强制下线与删除账号' },
-    { id: 'groups', label: '群组', icon: '▤', sub: '群组配置与消息 / 设备数量' },
-    { id: 'messages', label: '消息', icon: '✉', sub: '中继消息记录（按序号倒序，可按群组和关键词筛选）' },
+    { id: 'groups', label: '群组', icon: '▤', sub: '查看群组、修改群组名称，以及消息 / 设备数量' },
+    { id: 'messages', label: '消息', icon: '✉', sub: '中继消息记录（可按群组和关键词筛选，支持单条或批量删除）' },
     { id: 'clients', label: '设备同步', icon: '◉', sub: '每台设备的同步游标 last_seq 与最近同步时间' },
     { id: 'sessions', label: '登录会话', icon: '◷', sub: '用户登录会话（不显示会话令牌）' }
   ];
@@ -258,6 +259,12 @@ input,select{font:inherit}
     password_too_short: '密码至少需要 6 位',
     password_too_long: '密码过长（最多 200 位）',
     account_not_found: '账号不存在，可能已被删除',
+    group_not_found: '群组不存在，可能已被删除',
+    empty_group_name: '群组名称不能为空',
+    group_name_too_long: '群组名称最多 60 个字符',
+    bad_seqs: '消息序号格式有误',
+    missing_seqs: '请先选择要删除的消息',
+    too_many_seqs: '一次最多删除 100 条消息',
     bad_json: '请求格式有误',
     not_found: '接口不存在'
   };
@@ -368,6 +375,7 @@ input,select{font:inherit}
   function openTab(tab, opts) {
     opts = opts || {};
     state.tab = tab;
+    state.selectedSeqs = [];
     if (!opts.keepFilters) { state.page = 1; state.q = ''; state.groupId = ''; }
     var meta = TABS.filter(function (t) { return t.id === tab; })[0] || TABS[0];
     $('#pageTitle').textContent = meta.label;
@@ -510,7 +518,8 @@ input,select{font:inherit}
   async function buildGroups() {
     var q = encodeURIComponent(state.q || '');
     var d = await api('/groups?page=' + state.page + '&pageSize=20&q=' + q);
-    var rows = (d.items || []).map(function (g) {
+    state.groups = d.items || [];
+    var rows = state.groups.map(function (g) {
       return '<tr>' +
         '<td><b>' + esc(g.name) + '</b></td>' +
         '<td><span class="mono">' + esc(g.id) + '</span></td>' +
@@ -519,7 +528,10 @@ input,select{font:inherit}
         '<td>' + Number(g.client_count) + '</td>' +
         '<td class="nowrap">' + esc(g.retention_days) + ' 天</td>' +
         '<td class="nowrap">' + esc(g.max_rows) + ' 行</td>' +
-        '<td class="right"><button type="button" class="btn small" data-action="group-messages" data-id="' + esc(g.id) + '">查看消息</button></td>' +
+        '<td class="right"><div class="actions">' +
+          '<button type="button" class="btn small" data-action="group-rename" data-id="' + esc(g.id) + '" data-name="' + esc(g.name) + '">改名</button>' +
+          '<button type="button" class="btn small" data-action="group-messages" data-id="' + esc(g.id) + '">查看消息</button>' +
+        '</div></td>' +
         '</tr>';
     }).join('') || emptyRow(8, state.q ? '没有匹配的群组' : '暂无群组');
 
@@ -538,8 +550,15 @@ input,select{font:inherit}
     var results = await Promise.all([api(query), api('/groups?page=1&pageSize=100')]);
     var d = results[0];
     state.groups = results[1].items || [];
-    var rows = (d.items || []).map(function (m) {
+    var items = d.items || [];
+    var pageSeqs = items.map(function (m) { return m.seq; });
+    state.selectedSeqs = (state.selectedSeqs || []).filter(function (seq) { return pageSeqs.indexOf(seq) >= 0; });
+    var selected = {};
+    state.selectedSeqs.forEach(function (seq) { selected[String(seq)] = true; });
+    var allSelected = items.length > 0 && state.selectedSeqs.length === items.length;
+    var rows = items.map(function (m) {
       return '<tr>' +
+        '<td><input type="checkbox" class="msg-check" data-seq="' + esc(m.seq) + '" aria-label="选择消息 #' + esc(m.seq) + '"' + (selected[String(m.seq)] ? ' checked' : '') + '></td>' +
         '<td class="nowrap"><span class="mono">#' + esc(m.seq) + '</span></td>' +
         '<td class="nowrap">' + esc(m.group_name || m.group_id) + '</td>' +
         '<td class="nowrap">' + esc(m.sender_name) + '</td>' +
@@ -547,17 +566,21 @@ input,select{font:inherit}
         '<td class="nowrap"><span class="mono">' + esc(m.client_id) + '</span></td>' +
         '<td class="nowrap">' + fmtTime(m.created_at) + '</td>' +
         '<td class="nowrap">' + fmtTime(m.received_at) + '</td>' +
+        '<td class="right"><button type="button" class="btn small danger" data-action="message-delete" data-seq="' + esc(m.seq) + '">删除</button></td>' +
         '</tr>';
-    }).join('') || emptyRow(7, state.q || state.groupId ? '没有匹配的消息' : '暂无消息');
+    }).join('') || emptyRow(9, state.q || state.groupId ? '没有匹配的消息' : '暂无消息');
 
+    var selectedCount = state.selectedSeqs.length;
     return '<div class="toolbar">' +
         '<div class="toolbar-left">' + groupFilterSelect() + searchForm('message-search', '搜索内容或发送者') + '</div>' +
+        '<div class="toolbar-right"><button type="button" class="btn danger" data-action="messages-delete-selected"' + (selectedCount ? '' : ' disabled') + '>删除所选（' + selectedCount + '）</button></div>' +
       '</div>' +
       '<div class="card table-card"><div class="table-wrap"><table class="table">' +
-        '<thead><tr><th>序号</th><th>群组</th><th>发送者</th><th>内容</th><th>设备 ID</th><th>发送时间</th><th>接收时间</th></tr></thead>' +
+        '<thead><tr><th style="width:36px"><input type="checkbox" class="msg-check" data-check-all aria-label="选择本页全部消息"' + (allSelected ? ' checked' : '') + '></th><th>序号</th><th>群组</th><th>发送者</th><th>内容</th><th>设备 ID</th><th>发送时间</th><th>接收时间</th><th class="right">操作</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table></div>' +
         pager(d.total || 0, d.page || 1, d.pageSize || 20) +
-      '</div>';
+      '</div>' +
+      '<p class="hint">勾选后可批量删除。删除会永久移除服务器 D1 中的消息记录，后续新设备不会再同步到这些消息；已同步到设备本地的历史副本不会自动消失。</p>';
   }
 
   // ------------------------------------------------------------ 设备
@@ -711,6 +734,15 @@ input,select{font:inherit}
 
   // ------------------------------------------------------------ 事件
 
+  function updateMessageSelectionUi() {
+    var btn = view.querySelector('[data-action="messages-delete-selected"]');
+    var count = (state.selectedSeqs || []).length;
+    if (btn) {
+      btn.disabled = count === 0;
+      btn.textContent = '删除所选（' + count + '）';
+    }
+  }
+
   view.addEventListener('submit', function (e) {
     var form = e.target.closest('form[data-form]');
     if (!form) return;
@@ -722,6 +754,33 @@ input,select{font:inherit}
   });
 
   view.addEventListener('change', function (e) {
+    var checkAll = e.target.closest('[data-check-all]');
+    if (checkAll) {
+      var boxes = view.querySelectorAll('.msg-check[data-seq]');
+      var seqs = [];
+      boxes.forEach(function (box) {
+        box.checked = checkAll.checked;
+        if (checkAll.checked) seqs.push(Number(box.dataset.seq));
+      });
+      state.selectedSeqs = seqs;
+      if (!boxes.length) checkAll.checked = false;
+      updateMessageSelectionUi();
+      return;
+    }
+    var msgBox = e.target.closest('.msg-check[data-seq]');
+    if (msgBox) {
+      var seq = Number(msgBox.dataset.seq);
+      var list = (state.selectedSeqs || []).filter(function (item) { return item !== seq; });
+      if (msgBox.checked) list.push(seq);
+      state.selectedSeqs = list;
+      var boxesNow = view.querySelectorAll('.msg-check[data-seq]');
+      var all = view.querySelector('[data-check-all]');
+      if (all) {
+        all.checked = boxesNow.length > 0 && Array.from(boxesNow).every(function (box) { return box.checked; });
+      }
+      updateMessageSelectionUi();
+      return;
+    }
     var el = e.target.closest('[data-filter="group"]');
     if (!el) return;
     state.groupId = el.value;
@@ -745,6 +804,46 @@ input,select{font:inherit}
       state.q = '';
       state.page = 1;
       openTab('messages', { keepFilters: true });
+      return;
+    }
+
+    if (action === 'group-rename') {
+      showModal({
+        title: '修改群组名称',
+        submitText: '保存',
+        html: '<label class="field"><span>新群组名称</span><input class="input" name="name" maxlength="60" autocomplete="off" value="' + esc(btn.dataset.name || '') + '" required></label>' +
+          '<p class="hint">只修改群组的显示名称，群组 ID、加入码、消息记录、设备与登录会话都保持不变。</p>',
+        onSubmit: async function (fd) {
+          var name = String(fd.get('name') || '').trim();
+          if (!name) throw new Error('群组名称不能为空');
+          await api('/groups/' + encodeURIComponent(id) + '/rename', { method: 'POST', body: { name: name } });
+          toast('群组名称已修改');
+          return { refresh: true };
+        }
+      });
+      return;
+    }
+
+    if (action === 'message-delete') {
+      var seqNo = Number(btn.dataset.seq);
+      if (!seqNo) return;
+      confirmDialog('删除消息', '确定删除消息 #' + seqNo + '？删除后服务器不再保留这条记录，后续新设备不会同步到它；已同步到设备本地的副本不会自动消失。', '删除', true, async function () {
+        var d = await api('/messages/delete', { method: 'POST', body: { seqs: [seqNo] } });
+        state.selectedSeqs = (state.selectedSeqs || []).filter(function (item) { return item !== seqNo; });
+        toast('已删除 ' + (d.deleted || 0) + ' 条消息');
+      });
+      return;
+    }
+
+    if (action === 'messages-delete-selected') {
+      var seqs = (state.selectedSeqs || []).slice().sort(function (a, b) { return a - b; });
+      if (!seqs.length) return;
+      var preview = seqs.slice(0, 10).map(function (seq) { return '#' + seq; }).join('、') + (seqs.length > 10 ? ' 等' : '');
+      confirmDialog('批量删除消息', '确定删除选中的 ' + seqs.length + ' 条消息（' + preview + '）？删除后服务器不再保留这些记录，后续新设备不会同步到它们；已同步到设备本地的副本不会自动消失。', '删除 ' + seqs.length + ' 条', true, async function () {
+        var d = await api('/messages/delete', { method: 'POST', body: { seqs: seqs } });
+        state.selectedSeqs = [];
+        toast('已删除 ' + (d.deleted || 0) + ' 条消息');
+      });
       return;
     }
 

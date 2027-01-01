@@ -337,6 +337,25 @@ export async function handleAdmin(request, env, url, sub, cfg, helpers) {
     return adminJson({ items: rows.results || [], total: totalRow?.n || 0, page, pageSize })
   }
 
+  // 修改群组名称：只改 groups.name，群组 ID、加入码哈希、消息与设备数据都保持不变
+  const groupRenameMatch = /^groups\/([^/]+)\/rename$/.exec(api)
+  if (groupRenameMatch && method === 'POST') {
+    let id = ''
+    try {
+      id = decodeURIComponent(groupRenameMatch[1])
+    } catch {}
+    if (!id) return adminFail('group_not_found', 404)
+    const payload = await readJson(request)
+    if (!payload) return adminFail('bad_json', 400)
+    const name = String(payload.name ?? '').trim()
+    if (!name) return adminFail('empty_group_name', 400)
+    if (name.length > MAX_NAME_CHARS) return adminFail('group_name_too_long', 400)
+    const exists = await env.DB.prepare('SELECT id FROM groups WHERE id = ?').bind(id).first()
+    if (!exists) return adminFail('group_not_found', 404)
+    await env.DB.prepare('UPDATE groups SET name = ? WHERE id = ?').bind(name, id).run()
+    return adminJson({ ok: true, id, name })
+  }
+
   // ---------- 消息
   if (api === 'messages' && method === 'GET') {
     const { page, pageSize, offset } = getPaging(url, 20, 100)
@@ -353,6 +372,22 @@ export async function handleAdmin(request, env, url, sub, cfg, helpers) {
       .bind(...params, pageSize, offset)
       .all()
     return adminJson({ items: rows.results || [], total: totalRow?.n || 0, page, pageSize })
+  }
+
+  // 删除消息：支持单条（seqs 只有一项）或批量（一次最多 100 条）。
+  // 只删除服务器 D1 中的记录，seq 不回收，后续新消息仍使用递增的 seq。
+  if (api === 'messages/delete' && method === 'POST') {
+    const payload = await readJson(request)
+    if (!payload || !Array.isArray(payload.seqs)) return adminFail('bad_seqs', 400)
+    if (!payload.seqs.length) return adminFail('missing_seqs', 400)
+    if (payload.seqs.length > 100) return adminFail('too_many_seqs', 400)
+    const seqs = [...new Set(payload.seqs.map((value) => Number(value)))]
+    if (!seqs.length || seqs.some((seq) => !Number.isSafeInteger(seq) || seq <= 0)) {
+      return adminFail('bad_seqs', 400)
+    }
+    const placeholders = seqs.map(() => '?').join(', ')
+    const result = await env.DB.prepare(`DELETE FROM messages WHERE seq IN (${placeholders})`).bind(...seqs).run()
+    return adminJson({ ok: true, deleted: result.meta?.changes || 0 })
   }
 
   // ---------- 设备同步游标

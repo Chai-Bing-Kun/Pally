@@ -2,7 +2,20 @@
   <view class="page">
     <view class="bar">
       <view class="bar-main">
-        <text class="group-name">{{ groupName }}</text>
+        <picker
+          class="group-picker-wrap"
+          mode="selector"
+          :range="groupOptions"
+          range-key="displayName"
+          :value="activeIndex"
+          :disabled="savedGroups.length < 2"
+          @change="onPickGroup"
+        >
+          <view class="group-picker">
+            <text class="group-name">{{ groupName }}</text>
+            <text v-if="savedGroups.length > 1" class="picker-arrow">▾</text>
+          </view>
+        </picker>
         <text class="group-meta">{{ accountLine }}</text>
       </view>
       <view class="bar-actions">
@@ -66,12 +79,20 @@ import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { createApi } from '../../lib/api.js'
 import { createStore } from '../../lib/store/index.js'
 import { createSyncEngine } from '../../lib/sync.js'
-import { getClientId, isConfigured, loadConfig } from '../../lib/profile.js'
+import {
+  getClientId,
+  isConfigured,
+  loadConfig,
+  loadGroups,
+  setActiveGroup,
+  updateGroupName
+} from '../../lib/profile.js'
 import { resolveBaseUrl } from '../../lib/server.js'
 import { clearSession, getSessionToken } from '../../lib/session.js'
 import { formatClock, formatTime } from '../../lib/utils.js'
 
 const config = ref(null)
+const savedGroups = ref([])
 const clientId = ref('')
 const accountName = ref('')
 const groupName = ref('群聊')
@@ -83,9 +104,18 @@ const syncState = ref({ status: 'idle', localCount: 0, pendingCount: 0, serverCo
 
 let store = null
 let engine = null
+let bootSeq = 0
 
 const syncing = computed(() => syncState.value.status === 'syncing')
 const canSend = computed(() => Boolean(draft.value.trim()) && Boolean(engine))
+const groupOptions = computed(() =>
+  savedGroups.value.map((group) => ({ ...group, displayName: group.groupName || '群聊' }))
+)
+const activeIndex = computed(() => {
+  const id = config.value && config.value.groupId
+  const index = savedGroups.value.findIndex((group) => group.groupId === id)
+  return index >= 0 ? index : 0
+})
 
 const statusLine = computed(() => {
   const state = syncState.value
@@ -122,7 +152,25 @@ function openSetup() {
   uni.navigateTo({ url: '/pages/setup/setup' })
 }
 
+function refreshSavedGroups() {
+  savedGroups.value = loadGroups()
+}
+
+function onPickGroup(event) {
+  const index = Number(event && event.detail ? event.detail.value : -1)
+  const target = savedGroups.value[index]
+  if (!target) return
+  if (config.value && target.groupId === config.value.groupId) return
+  if (!setActiveGroup(target.groupId)) {
+    refreshSavedGroups()
+    return
+  }
+  draft.value = ''
+  boot()
+}
+
 async function boot() {
+  const seq = ++bootSeq
   bootError.value = ''
   const sessionToken = getSessionToken()
   if (!sessionToken) {
@@ -136,9 +184,14 @@ async function boot() {
     return
   }
 
+  if (engine) {
+    engine.dispose()
+    engine = null
+  }
   config.value = cfg
   groupName.value = cfg.groupName || '群聊'
   clientId.value = getClientId()
+  refreshSavedGroups()
 
   const api = createApi({ baseUrl: resolveBaseUrl(), token: cfg.token, authToken: sessionToken })
 
@@ -155,7 +208,23 @@ async function boot() {
     bootError.value = error.message || '无法连接服务器'
     return
   }
+  if (seq !== bootSeq) return
   accountName.value = me.account.username
+
+  // 管理员可能在后台改了群名，进入群聊时向服务器刷新一次本机显示名称。
+  try {
+    const info = await api.lookup(cfg.groupId)
+    if (seq !== bootSeq) return
+    if (info && info.name && info.name !== cfg.groupName) {
+      updateGroupName(cfg.groupId, info.name)
+      groupName.value = info.name
+      config.value = { ...cfg, groupName: info.name }
+      refreshSavedGroups()
+    }
+  } catch (error) {
+    // 群名同步失败不阻塞进入，后续同步会给出具体的网络或加入码提示。
+  }
+  if (seq !== bootSeq) return
 
   if (!store) {
     store = createStore()
@@ -174,6 +243,7 @@ async function boot() {
   })
 
   await loadMessages()
+  if (seq !== bootSeq) return
   engine.start()
 }
 
@@ -182,6 +252,22 @@ onLoad(() => {
 })
 
 onShow(() => {
+  refreshSavedGroups()
+  const current = loadConfig()
+  // 在设置页把群组全部移除后返回聊天页：不再沿用旧连接，回到设置页重新加入。
+  if (!isConfigured(current)) {
+    if (engine) {
+      engine.dispose()
+      engine = null
+    }
+    config.value = null
+    uni.reLaunch({ url: '/pages/setup/setup' })
+    return
+  }
+  if (engine && config.value && (current.groupId !== config.value.groupId || current.token !== config.value.token)) {
+    boot()
+    return
+  }
   if (engine) engine.start()
 })
 
@@ -222,6 +308,30 @@ onUnload(() => {
 .group-name {
   font-size: 32rpx;
   font-weight: 600;
+}
+
+.group-picker-wrap {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.group-picker {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.group-picker .group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-arrow {
+  flex: none;
+  margin-left: 8rpx;
+  font-size: 24rpx;
+  color: #86909c;
 }
 
 .group-meta {
